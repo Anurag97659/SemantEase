@@ -118,6 +118,21 @@ const getPlaylistById = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, playlist, "Playlist retrieved successfully"));
 });
 
+const deletePlaylist = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    throw new ApiError(404, "Playlist not found");
+  }
+  const playlist = await Playlist.findOneAndDelete({
+    _id: req.params.id,
+    owner: req.user._id,
+  });
+  if (!playlist) throw new ApiError(404, "Playlist not found");
+
+  res
+    .status(200)
+    .json(new ApiResponse(200, { _id: playlist._id }, "Playlist deleted successfully"));
+});
+
 const addWordsToPlaylist = asyncHandler(async (req, res) => {
   const wordIds = cleanWordIds(req.body.wordIds);
   const playlist = await getOwnedPlaylist(req.params.id, req.user._id);
@@ -152,4 +167,4 @@ const addWordsToPlaylist = asyncHandler(async (req, res) => {
     );
 });
 
-export { createPlaylist, getPlaylists, getPlaylistById, addWordsToPlaylist };
+export { createPlaylist, getPlaylists, getPlaylistById, addWordsToPlaylist, deletePlaylist };

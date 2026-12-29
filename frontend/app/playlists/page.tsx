@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
+import DeletePlaylistDialog from "../../components/DeletePlaylistDialog";
 import { apiFetch } from "../../utils/api";
 
 interface PlaylistSummary {
@@ -20,6 +21,24 @@ export default function PlaylistsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<PlaylistSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const deletePlaylist = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await apiFetch(`/WoahCab/playlists/${deleteTarget._id}`, { method: "DELETE" });
+      setPlaylists((current) => current.filter((item) => item._id !== deleteTarget._id));
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : "Could not delete playlist");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     apiFetch("/WoahCab/playlists")
@@ -122,40 +141,52 @@ export default function PlaylistsPage() {
         ) : visiblePlaylists.length ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {visiblePlaylists.map((playlist) => (
-              <Link
+              <article
                 key={playlist._id}
-                href={`/playlists/details?id=${playlist._id}`}
                 className="group min-h-48 rounded-3xl border border-border bg-card p-6 transition-all hover:-translate-y-1 hover:border-violet-500/35 hover:shadow-xl hover:shadow-violet-500/5"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-600 dark:text-violet-400">
-                    <svg
-                      className="h-6 w-6"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M4 6.5A2.5 2.5 0 016.5 4h3.879a2 2 0 011.414.586l1.621 1.621a2 2 0 001.414.586H17.5A2.5 2.5 0 0120 9.293v8.207A2.5 2.5 0 0117.5 20h-11A2.5 2.5 0 014 17.5v-11z"
-                      />
-                    </svg>
-                  </span>
-                  <span className="text-xs font-medium text-slate-500">
-                    {formatDate(playlist.updatedAt)}
-                  </span>
-                </div>
-                <h3 className="mt-6 line-clamp-2 text-lg font-bold leading-snug group-hover:text-violet-600 dark:group-hover:text-violet-400">
-                  {playlist.name}
-                </h3>
-                <p className="mt-2 text-xs font-semibold text-slate-500">
-                  {playlist.wordCount}{" "}
-                  {playlist.wordCount === 1 ? "word" : "words"}
-                </p>
-              </Link>
+                <Link href={`/playlists/details?id=${playlist._id}`} className="block">
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-600 dark:text-violet-400">
+                      <svg
+                        className="h-6 w-6"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M4 6.5A2.5 2.5 0 016.5 4h3.879a2 2 0 011.414.586l1.621 1.621a2 2 0 001.414.586H17.5A2.5 2.5 0 0120 9.293v8.207A2.5 2.5 0 0117.5 20h-11A2.5 2.5 0 014 17.5v-11z"
+                        />
+                      </svg>
+                    </span>
+                    <span className="text-xs font-medium text-slate-500">
+                      {formatDate(playlist.updatedAt)}
+                    </span>
+                  </div>
+                  <h3 className="mt-6 line-clamp-2 text-lg font-bold leading-snug group-hover:text-violet-600 dark:group-hover:text-violet-400">
+                    {playlist.name}
+                  </h3>
+                  <p className="mt-2 text-xs font-semibold text-slate-500">
+                    {playlist.wordCount}{" "}
+                    {playlist.wordCount === 1 ? "word" : "words"}
+                  </p>
+                </Link>
+                <button
+                  type="button"
+                  aria-label={`Delete playlist ${playlist.name}`}
+                  onClick={() => {
+                    setDeleteError("");
+                    setDeleteTarget(playlist);
+                  }}
+                  className="mt-4 rounded-lg px-2 py-1 text-sm font-bold text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                >
+                  Delete playlist
+                </button>
+              </article>
             ))}
           </div>
         ) : (
@@ -182,6 +213,15 @@ export default function PlaylistsPage() {
           </div>
         )}
       </main>
+      {deleteTarget && (
+        <DeletePlaylistDialog
+          name={deleteTarget.name}
+          deleting={deleting}
+          error={deleteError}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={deletePlaylist}
+        />
+      )}
     </div>
   );
 }
