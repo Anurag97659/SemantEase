@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Navbar from "../../../components/Navbar";
+import DeletePlaylistDialog from "../../../components/DeletePlaylistDialog";
 import PlaylistWordPicker, {
   PlaylistWord,
 } from "../../../components/PlaylistWordPicker";
@@ -28,6 +29,22 @@ function PlaylistDetailContent() {
   const [isAddingWords, setIsAddingWords] = useState(false);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [savingWords, setSavingWords] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const deletePlaylist = async () => {
+    if (!playlist || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await apiFetch(`/WoahCab/playlists/${playlist._id}`, { method: "DELETE" });
+      router.replace("/playlists");
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : "Could not delete playlist");
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     if (!playlistId) return;
@@ -131,13 +148,25 @@ function PlaylistDetailContent() {
                 collection
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsAddingWords((visible) => !visible)}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-violet-600/20 transition-colors hover:bg-violet-500"
-            >
-              <span className="text-lg leading-none">+</span> Add words
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => setIsAddingWords((visible) => !visible)}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-violet-600/20 transition-colors hover:bg-violet-500"
+              >
+                <span className="text-lg leading-none">+</span> Add words
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError("");
+                  setShowDelete(true);
+                }}
+                className="rounded-2xl border border-red-500/30 px-5 py-3.5 text-sm font-bold text-red-600 hover:bg-red-500/10 dark:text-red-400"
+              >
+                Delete playlist
+              </button>
+            </div>
           </div>
         </section>
 
@@ -277,6 +306,15 @@ function PlaylistDetailContent() {
           )}
         </section>
       </main>
+      {showDelete && (
+        <DeletePlaylistDialog
+          name={playlist.name}
+          deleting={deleting}
+          error={deleteError}
+          onCancel={() => setShowDelete(false)}
+          onConfirm={deletePlaylist}
+        />
+      )}
     </div>
   );
 }
